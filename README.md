@@ -48,7 +48,7 @@ Tải .ipynb kèm output về rồi nhập trong lab. Hỗ trợ round-trip note
 
 ## Cấu hình tùy chọn
 
-.env.example là danh sách biến môi trường, ứng dụng không tự đọc .env. Đặt biến trong tiến trình server hoặc secret manager trước khi khởi động. Không lưu token vào Git hoặc terminal dùng chung.
+.env.example là danh sách biến môi trường, scripts/study.py đọc .env tại thư mục gốc khi chạy trực tiếp (biến môi trường có ưu tiên). Xem [Acceptance](ACCEPTANCE.md). Đặt biến trong tiến trình server hoặc secret manager trước khi khởi động. Không lưu token vào Git hoặc terminal dùng chung.
 
 - Mặc định một người trên loopback. private/study.sqlite lưu tiến độ, báo cáo, snapshot, điểm và audit. Sao lưu bằng SQLite backup trước nâng cấp. Khóa quyền thư mục cho tài khoản chạy dịch vụ. Lần đầu cùng origin lấy synara-study-v1, giữ key cũ. Không tự gán dữ liệu local vào tài khoản GitHub trên máy chung.
 - Tạo **GitHub App** với callback http://localhost:8000/callback (đổi theo LAB_ORIGIN), tắt webhook nếu không dùng. Repository permissions chỉ Metadata read và Contents read/write, Account permissions Email addresses read. Cài trên repo nộp bài cá nhân đã chọn. Đặt GITHUB_CLIENT_ID và GITHUB_CLIENT_SECRET. Đăng nhập qua OAuth của App, nhập owner/repo và nhánh tồn tại. Mỗi phiên phải bật sync chủ động. Token chỉ trong RAM server, khởi động lại cần đăng nhập. Thu hồi token từ dashboard, gỡ cài đặt tại GitHub Settings để thu hồi quyền App.

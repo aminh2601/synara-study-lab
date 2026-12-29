@@ -30,7 +30,8 @@ def identity(code):
     email=next((item['email'] for item in emails if item['primary'] and item['verified']),None)
     if not email:
         raise ValueError('Cần email chính đã xác minh.')
-    return dict(token=token,login=profile['login'],email=email,id=str(profile['id']))
+    return dict(token=token,login=profile['login'],email=f"{profile['id']}+{profile['login']}@users.noreply.github.com",
+                id=str(profile['id']))
 
 
 def destination(account,repo,branch):
@@ -89,4 +90,7 @@ def tutor(mode,material):
                   input=material))
     if not result.ok:
         raise ValueError(f'OpenAI HTTP {result.status_code}. Kiểm tra model, quota và quyền.')
-    return '\n'.join(p['text'] for m in result.json()['output'] for p in m.get('content',[]) if p['type']=='output_text')
+    answer='\n'.join(p['text'] for m in result.json()['output'] for p in m.get('content',[]) if p['type']=='output_text')
+    if not answer.strip() or result.json().get('status')!='completed':
+        raise ValueError('OpenAI chưa trả lời đầy đủ. Kiểm tra giới hạn token và model.')
+    return answer

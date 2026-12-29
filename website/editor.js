@@ -82,12 +82,13 @@ async function openEditor(i){
       let files={},log=''
       if(file.name.endsWith('.ipynb')){
         for(const cell of JSON.parse(raw).cells){
-          if(cell.cell_type!=='code'||cell.metadata?.setup)continue
+          if(cell.cell_type!=='code')continue
+          for(const o of cell.outputs||[])log+=[o.text||o.data?.['text/plain']||o.traceback||''].flat().join('')
+          if(cell.metadata?.setup)continue
           const src=[cell.source].flat().join('')
           const m=src.match(/^%%writefile (\w+\.py)\r?\n/)
           const key=m?.[1]||'main.py'
-          files[key]=(files[key]||'')+src.slice(m?.[0].length||0)+'\n'
-          for(const o of cell.outputs||[])log+=[o.text||o.data?.['text/plain']||o.traceback||''].flat().join('')
+          files[key]=(key in files?files[key]+'\n':'')+src.slice(m?.[0].length||0)
         }
       }else if(valid(file.name))files[file.name]=raw
       else if(/\.(csv|json)$/.test(file.name))log=raw
@@ -100,8 +101,8 @@ async function openEditor(i){
     }catch(err){show(err)}
   }
   $('#ask').onclick=async()=>{
-    const material=$('#question').value+($('#attach').checked?'\n'+work.files[current]+'\n'+report.value:'')
-    if(!material.trim()||!confirm('Đồng ý gửi nội dung sau đến OpenAI? Có thể phát sinh phí.\n'+material))return
+    const material='Lab '+n+' · '+initial.contract+'\n'+$('#question').value+($('#attach').checked?'\n'+work.files[current]+'\n'+report.value:'')
+    if((!$('#question').value.trim()&&!$('#attach').checked)||!confirm('Đồng ý gửi nội dung sau đến OpenAI? Có thể phát sinh phí.\n'+material))return
     try{$('#advice').textContent=(await api('tutor',{material,mode:$('#mode').value,consent:true})).output}
     catch(e){show(e)}
   }

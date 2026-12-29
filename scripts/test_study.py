@@ -82,6 +82,24 @@ class StudyTest(unittest.TestCase):
             self.assertEqual(self.post('history').json['accepted'],1)
             self.assertEqual(self.post('progress',data={'lectureDone':[9]}).json['data']['lectureDone'],[9])
 
+    def test_review_response(self):
+        with patch.dict(os.environ,OPENAI_API_KEY='fake',TUTOR_MODEL='fixture'),patch.object(
+                integrations.requests,'post') as send:
+            payload=dict(status='completed',output=[dict(content=[dict(type='output_text',text='review')])])
+            send.return_value.json.return_value=payload
+            self.assertEqual(integrations.tutor('Review Submission','example'),'review')
+            self.assertFalse(send.call_args.kwargs['json']['store'])
+            payload['status']='incomplete'
+            with self.assertRaises(ValueError):
+                integrations.tutor('Review Submission','example')
+
+    def test_identity(self):
+        with patch.object(integrations.requests,'post') as exchange, patch.object(
+                integrations,'github',side_effect=[dict(id=7,login='student'),
+                [dict(primary=True,verified=True,email='private@example.org')]]):
+            exchange.return_value.json.return_value={'access_token':'fake'}
+            self.assertEqual(integrations.identity('code')['email'],'7+student@users.noreply.github.com')
+
     def test_github_contract(self):
         account=dict(id='7',token='fake',login='student',email='verified@example.org')
         record=dict(target='student/work:main',lab=1,files='{"main.py":"pass"}',id='id',
@@ -89,6 +107,8 @@ class StudyTest(unittest.TestCase):
         replies=[dict(owner=dict(id=7),fork=False,full_name='student/work'),dict(commit=dict(sha='base'))]
         with patch.object(integrations,'github',side_effect=replies+[[],dict(truncated=False,tree=[],sha='original-tree'),dict(sha='tree'),dict(sha='new'),{}]) as api:
             self.assertEqual(integrations.sync(account,record),'new')
+            self.assertEqual(api.call_args.args[1],'repos/student/work/git/refs/heads/main')
+            self.assertEqual(api.call_args_list[-2].kwargs['author'],dict(name='student',email=account['email']))
             self.assertFalse(api.call_args.kwargs['force'])
             self.assertNotIn('unpublished',str(api.call_args_list))
             message=api.call_args_list[-2].kwargs['message']

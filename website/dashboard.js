@@ -78,7 +78,7 @@ function tracksView(){
       </details>`).join('')
   }
   return `<h1>SYNARA Research Lab</h1>
-    <p>Học A1 → A7 rồi bắt đầu nghiên cứu. Chọn từng B theo câu hỏi của bạn. Thời gian buổi và lab cũ đã nằm trong ngân sách mô-đun. Dấu ✓ là tự đánh giá.</p>
+    <p>60 giờ cốt lõi và 40 giờ tự chọn là dự toán gồm tự học, thực nghiệm và viết báo cáo. Thanh tiến độ cộng số giờ dự kiến của mô-đun đã đánh dấu, không đo thời gian học thực tế. Học A1 → A7 rồi bắt đầu nghiên cứu. Chọn từng B theo câu hỏi của bạn. Thời gian buổi và lab cũ đã nằm trong ngân sách mô-đun. Dấu ✓ là tự đánh giá.</p>
     <div class="row"><a href="/references/TRACE.md">Paper ↔ code</a><a href="/labs/ASSESSMENT.md">Rubric</a><a href="/research/protocol.md">Hồ sơ nghiên cứu</a><a href="#research">Research Canvas</a><a href="/research/vision.py">A2 · Kiểm soát CNN</a><a href="/research/pilot.py">A6 · Pilot</a></div>
     <p>${state.lectureDone.length}/10 buổi · ${state.labDone.length}/10 lab · Còn lại ${tracks.filter(t=>!done[t[0]]).map(t=>t[0]).join(', ')||'—'}</p>
     <div id="activity"></div>${mastery()}${traceDemo()}
@@ -89,7 +89,7 @@ function tracksView(){
     <h2>Thuật ngữ</h2><input type="search" placeholder="Tìm thuật ngữ" oninput="$('#terms').innerHTML=glossary(this.value)"><dl id="terms">${glossary()}</dl>
     <h2>GitHub · ${esc(profile.login||'cục bộ')}</h2>
     ${profile.login?`<p>Quyền cần có: đọc email, đọc metadata, đọc và ghi Contents tại repo đã chọn. Chỉ đồng bộ mã Python và điểm khi nộp. Không đưa dữ liệu riêng vào mã.</p>
-    <form id="connect"><input required name="repo" placeholder="chủ/repo"><input required name="branch" placeholder="nhánh"><label><input type="checkbox" name="accepted"> Chỉ Accepted</label>
+    <form id="connect"><input required name="repo" value="${profile.login==='aminh2601'?'aminh2601/synara-study-lab':''}" placeholder="chủ/repo"><input required name="branch" value="main" placeholder="nhánh"><label><input type="checkbox" name="accepted"> Chỉ Accepted</label>
     <button>Bật đồng bộ</button></form>
     <button onclick="connection({enabled:false})">Tắt đồng bộ</button> <button onclick="connection({revoke:true})">Thu hồi token</button>
     <a href="https://github.com/settings/installations">Quản lý quyền App</a>`:profile.user?'Chưa cấu hình GitHub App.':'<a href="/login">Đăng nhập GitHub</a>'}

@@ -10,6 +10,9 @@ from urllib.parse import urlencode
 import requests
 from flask import Flask, abort, g, redirect, request, send_from_directory, session
 from check_lab import ROOT, CONTRACT
+if __name__=='__main__':
+    from dotenv import load_dotenv
+    load_dotenv(ROOT/'.env',encoding='utf-8-sig',interpolate=False)
 import integrations as ext
 import judge
 
