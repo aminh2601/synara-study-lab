@@ -9,7 +9,7 @@ import threading
 import uuid
 
 
-VERSION = "2026.12.1"
+VERSION = "2026.12.2"
 slots = threading.BoundedSemaphore(2)
 active = {}
 BOOT = """
@@ -56,7 +56,7 @@ def cases(n, seed):
              [math.sqrt(4.0004)-.02,.2-math.sqrt(4.04),.2-math.sqrt(4.04),math.sqrt(8)-2,-2][a%5])],
         3: [('out=len(random_samples),len(stratified_samples)',[60,60]),
             ('out=len(set(stratified_samples))',60),
-            (f'out=pool[{a%60}] in stratified_samples and set(random_samples)<=set(pool) and len(set(pool))==60',True)],
+            ('out=pool,random_samples,stratified_samples',a%60)],
         4: [('out=normalize([2.,3.])',[.4,.6]),('out=kl([.8,.2],[.8,.2]),fid1d([-1,0,1],[0,1,2])',[0,1]),
             (f'out=rankscale([{a},{a}])',[.5,.5])],
         5: [('out=select([4.,1.],[5,5],0.)',0),('out=select([1,0],[1,0],2)',1),
@@ -74,7 +74,7 @@ def cases(n, seed):
             (f'out=values("start",2,{x})[0]',max(.04,.01+.1*x))],
         10: [('out=all(isinstance(s,str) and s.strip().upper() not in ("","TBD") for s in (dataset,model))',True),
              ('out=type(optimizer_steps_per_action)==int and optimizer_steps_per_action>0',True),
-             ('out=len(set(seeds))>=5 and all(type(s)==int for s in seeds)',True)]
+             ('out=seeds',None)]
     }[n]
 
 
@@ -94,7 +94,7 @@ def stop(user):
 def execute(user, files, stdin, tests):
     validate(files)
     name = 'synara-'+uuid.uuid4().hex
-    command = ['docker','run','--rm','-i','--pull=never','--name',name,'--network=none',
+    command = ['docker','run','--init','-i','--pull=never','--name',name,'--network=none',
                '--read-only','--tmpfs','/tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777',
                '--memory=1g','--memory-swap=1g','--cpus=1','--pids-limit=48',
                '--ulimit','cpu=15:16','--ulimit','fsize=4194304:4194304',
@@ -117,7 +117,6 @@ def execute(user, files, stdin, tests):
                     raw=proc.stdout.read(700001)
                     if len(raw)>700000 or not timer.is_alive():
                         proc.kill()
-                        stop(user)
                         return ("Runtime Error","Output >700 KB") if len(raw)>700000 else ("Time Limit Exceeded","25s")
                     proc.wait(timeout=3)
                 finally:
@@ -125,13 +124,35 @@ def execute(user, files, stdin, tests):
             output=raw.decode('utf8','replace')
             if proc.returncode in (125,126,127):
                 raise ValueError("Docker chưa sẵn sàng. Kiểm tra image synara-cpu.")
-            if proc.returncode in (137,152) or 'MemoryError' in output:
-                return ("Time Limit Exceeded" if proc.returncode==152 else "Memory Limit Exceeded"),"CPU 15s / RAM 1 GiB"
+            if proc.returncode in (137,152):
+                info=subprocess.run(['docker','inspect','-f','{{.State.OOMKilled}}',name],
+                                    capture_output=True,text=True,timeout=5)
+                if info.returncode:
+                    return 'Runtime Error','Đã dừng'
+                if info.stdout.strip()=='true':
+                    return 'Memory Limit Exceeded','RAM 1 GiB'
+                return 'Time Limit Exceeded','CPU 15s'
             if proc.returncode:
                 return ("Compilation or Syntax Error" if re.search('SyntaxError|IndentationError',output) else "Runtime Error"),output[-4000:]
             return "OK",output
         finally:
-            active.pop(user,None)
+            try:
+                stop(user)
+            finally:
+                active.pop(user,None)
+
+
+def verify_private(n,observed,expected):
+    if n==3:
+        pool,random_rows,stratified=observed
+        domain={tuple(row) for row in pool}
+        return (len(domain)==60 and pool[expected] in stratified and len(random_rows)==60
+                and all(tuple(row) in domain for row in random_rows)
+                and {tuple(row) for row in stratified}==domain)
+    if n==10:
+        return (isinstance(observed,list) and all(type(i)==int for i in observed)
+                and len(set(observed))>=5)
+    return match(observed,expected)
 
 
 def grade(user,n,files,stdin,seed,submit):
@@ -154,10 +175,10 @@ def grade(user,n,files,stdin,seed,submit):
         if submit:
             status,log=execute(user,files,stdin,tests[2:])
             if status=='OK':
-                passed+=match(parse(log)[0],tests[2][1])
+                passed+=verify_private(n,parse(log)[0],tests[2][1])
             feedback.append('Test kín: '+('đã chấm' if status=='OK' else status))
         score=round(100*passed/(3 if submit else 2))
-    except (IndexError,ValueError,RecursionError):
+    except (IndexError,ValueError,TypeError,KeyError,RecursionError):
         return dict(status='Runtime Error',score=0,output='Thiếu kết quả hợp lệ.')
     return dict(score=score,status=status if status!='OK' else 'Accepted' if score==100 else
                 'Partially Accepted' if score else 'Wrong Answer',output='\n'.join(feedback))

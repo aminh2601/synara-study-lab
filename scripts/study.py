@@ -14,7 +14,7 @@ import integrations as ext
 import judge
 
 app=Flask(__name__,static_folder=None)
-origin=os.getenv('LAB_ORIGIN','http://localhost:8000')
+origin=os.getenv('LAB_ORIGIN','http://localhost:'+os.getenv('LAB_PORT','8000'))
 app.config.update(SECRET_KEY=secrets.token_hex(32),MAX_CONTENT_LENGTH=512000,
                   SESSION_COOKIE_SAMESITE='Lax',SESSION_COOKIE_SECURE=origin.startswith('https:'),
                   TRUSTED_HOSTS=[origin.split('//')[1].split(':')[0]])
@@ -24,6 +24,11 @@ dbfile=private/'study.sqlite'
 accounts={}
 ai=bool(os.getenv('OPENAI_API_KEY') and os.getenv('TUTOR_MODEL') and os.getenv('ENABLE_TUTOR')=='1')
 oauth=bool(ext.CLIENT and ext.SECRET)
+if bool(ext.CLIENT)!=bool(ext.SECRET):
+    raise RuntimeError('Thiếu thông tin GitHub App')
+if not oauth and origin not in ('http://localhost:'+os.getenv('LAB_PORT','8000'),
+                                'http://127.0.0.1:'+os.getenv('LAB_PORT','8000')):
+    raise RuntimeError('Chỉ cho phép profile cục bộ trên loopback')
 
 
 def initialize():
@@ -48,6 +53,8 @@ def guard():
         if oauth and not g.account and request.path!='/api/profile':
             abort(401)
         g.user=g.account['id'] if g.account else 'local'
+        if oauth and request.path!='/api/profile' and request.headers.get('X-Learner')!=g.user:
+            abort(409)
         g.db=sqlite3.connect(dbfile,isolation_level=None)
         g.db.row_factory=sqlite3.Row
 
@@ -155,7 +162,12 @@ QUERY="""SELECT a.*,score,status,output,
 
 @app.post('/api/history')
 def history():
-    return dict(rows=[dict(row) for row in g.db.execute(QUERY+' ORDER BY a.rowid DESC LIMIT 100',(g.user,))])
+    lab=request.json.get('lab')
+    sql=QUERY.replace('a.*','a.*' if lab else 'a.id,a.created,a.lab,a.target')
+    args=(g.user,lab) if lab else (g.user,)
+    rows=g.db.execute(sql+(' AND lab=?' if lab else '')+' ORDER BY a.rowid DESC LIMIT 100',args)
+    totals=g.db.execute("SELECT count(*),count(CASE WHEN status='Accepted' THEN 1 END) FROM attempts LEFT JOIN grades USING(id) WHERE user=?", (g.user,)).fetchone()
+    return dict(rows=[dict(row) for row in rows],attempted=totals[0],accepted=totals[1])
 
 
 def upload(key):
@@ -239,7 +251,7 @@ def assets(name):
         return send_from_directory(ROOT/'node_modules/pyodide',name[8:])
     if name.startswith('ace/') and name[4:] in ('ace.js','mode-python.js','ext-language_tools.js','theme-textmate.js'):
         return send_from_directory(ROOT/'node_modules/ace-builds/src-min-noconflict',name[4:])
-    if name in ('references/TRACE.md','research/protocol.md','labs/ASSESSMENT.md') or name in [
+    if name in ('research/pilot.py','research/vision.py','references/TRACE.md','research/protocol.md','labs/ASSESSMENT.md') or name in [
             f'labs/lab{i:02}/README.md' for i in range(1,11)]:
         return send_from_directory(ROOT,name,mimetype='text/plain')
     return send_from_directory(ROOT/'website',name)
@@ -247,4 +259,4 @@ def assets(name):
 
 if __name__=='__main__':
     initialize()
-    app.run(host='127.0.0.1',port=8000,debug=False)
+    app.run(host='127.0.0.1',port=int(os.getenv("LAB_PORT","8000")),debug=False)

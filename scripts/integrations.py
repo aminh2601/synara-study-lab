@@ -1,4 +1,3 @@
-import base64
 import hashlib
 import json
 import os
@@ -67,7 +66,7 @@ def sync(account,record):
                                for x in old['tree']):
         raise ValueError('Xung đột đường dẫn hoặc cây quá lớn.')
     files['grade.json']=json.dumps({k:record[k] for k in ('status','score','version','created')})
-    tree=github(token,path+'/git/trees','POST',base_tree=head,
+    tree=github(token,path+'/git/trees','POST',base_tree=old['sha'],
                 tree=[dict(path=folder+'/'+k,content=v,type='blob',mode='100644') for k,v in files.items()])
     commit=github(token,path+'/git/commits','POST',tree=tree['sha'],parents=[head],
                   message=f'Lab {lab:02} · {record["status"]}\n\nSource '+digest,

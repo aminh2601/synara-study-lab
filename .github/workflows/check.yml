@@ -1,4 +1,4 @@
-name: Check study lab
+name: Check research lab
 on:
   push:
   pull_request:
@@ -8,11 +8,25 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - run: python -m pip install -r requirements.txt
-      - run: python scripts/check_lab.py --completed
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: python scripts/check_lab.py --syntax
+      - run: python scripts/setup_numpy.py
+      - run: docker build -t synara-cpu runner
+      - run: python scripts/check_lab.py --completed --isolated
+      - run: python scripts/test_study.py -v
+        env:
+          RUN_DOCKER: '1'
+      - run: npm test

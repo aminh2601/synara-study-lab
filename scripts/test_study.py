@@ -19,7 +19,7 @@ class StudyTest(unittest.TestCase):
         self.client=study.app.test_client()
 
     def post(self,path,**data):
-        return self.client.post('/api/'+path,json=data,base_url=study.origin,headers={'Origin':study.origin})
+        return self.client.post('/api/'+path,json=data,base_url=study.origin,headers={'Origin':study.origin,'X-Learner':getattr(self,'user','local')})
 
     def test_boundaries(self):
         for path in ('private/study.sqlite','scripts/judge.py','.env','reference-solutions/lab01.py','../PROGRESS.md'):
@@ -36,8 +36,18 @@ class StudyTest(unittest.TestCase):
             for sid in ('A','B'):
                 with self.client.session_transaction(base_url=study.origin) as session:
                     session['sid']=sid
+                self.assertEqual(self.post('progress').status_code,409)
+                self.user=study.accounts[sid]['id']
                 self.assertIsNone(self.post('progress').json['data'])
                 self.post('progress',data={'done':[1]})
+
+    def test_ai_consent_quota(self):
+        with patch.object(study,'ai',True),patch.dict(os.environ,{'TUTOR_DAILY_LIMIT':'1'}),patch.object(integrations,'tutor',return_value='hint') as tutor:
+            self.assertEqual(self.post('tutor',consent=False).status_code,403)
+            tutor.assert_not_called()
+            self.assertEqual(self.post('tutor',consent=True,material='question',mode='Give Hint').json['output'],'hint')
+            self.assertEqual(self.post('tutor',consent=True).status_code,429)
+            tutor.assert_called_once()
 
     def test_submit_and_retry(self):
         account=dict(id='7',target='student/work:main',policy='all')
@@ -52,12 +62,32 @@ class StudyTest(unittest.TestCase):
             with closing(sqlite3.connect(study.dbfile)) as db,self.assertRaises(sqlite3.IntegrityError):
                 db.execute("UPDATE grades SET score=100")
 
+    @unittest.skipUnless(os.getenv('RUN_DOCKER'),'needs Docker runner')
+    def test_journey(self):
+        account=dict(id='7',target='student/work:main',policy='all',login='student',token='stub',email='learner@example.org')
+        mock=[dict(owner=dict(id=7),fork=False,full_name='student/work'),dict(commit=dict(sha='base')),
+              [],dict(truncated=False,tree=[],sha='original-tree'),dict(sha='tree'),dict(sha='new'),{}]
+        with patch.dict(study.accounts,{'A':account}),patch.object(integrations,'github',side_effect=mock) as github:
+            with self.client.session_transaction(base_url=study.origin) as session:
+                session['sid']='A'
+            with self.client.get('/#lecture-9',base_url=study.origin) as response:
+                self.assertEqual(response.status_code,200)
+            starter=self.post('10/load').json['code']
+            source=starter.replace('TBD','toy').replace('= None','= 2')
+            files={'main.py':source}
+            self.assertEqual(self.post('10/check',files=files).json['score'],100)
+            github.assert_not_called()
+            result=self.post('10/submit',files=files,target=account['target']).json
+            self.assertEqual(result['sha'],'new')
+            self.assertEqual(self.post('history').json['accepted'],1)
+            self.assertEqual(self.post('progress',data={'lectureDone':[9]}).json['data']['lectureDone'],[9])
+
     def test_github_contract(self):
         account=dict(id='7',token='fake',login='student',email='verified@example.org')
         record=dict(target='student/work:main',lab=1,files='{"main.py":"pass"}',id='id',
                     created='timestamp',score=100,version='test',status='Accepted',report='unpublished')
         replies=[dict(owner=dict(id=7),fork=False,full_name='student/work'),dict(commit=dict(sha='base'))]
-        with patch.object(integrations,'github',side_effect=replies+[[],dict(truncated=False,tree=[]),dict(sha='tree'),dict(sha='new'),{}]) as api:
+        with patch.object(integrations,'github',side_effect=replies+[[],dict(truncated=False,tree=[],sha='original-tree'),dict(sha='tree'),dict(sha='new'),{}]) as api:
             self.assertEqual(integrations.sync(account,record),'new')
             self.assertFalse(api.call_args.kwargs['force'])
             self.assertNotIn('unpublished',str(api.call_args_list))
@@ -78,6 +108,12 @@ class StudyTest(unittest.TestCase):
         result=self.post('10/submit',files={'main.py':"dataset='test';model='toy';seeds=[];optimizer_steps_per_action=1"})
         self.assertEqual(result.json['status'],'Partially Accepted')
         self.assertEqual(len(self.post('history').json['rows']),1)
+
+    @unittest.skipUnless(os.getenv('RUN_LIMITS'),'slower resource checks')
+    def test_limits(self):
+        for source,status in [('while True: pass','Time Limit Exceeded'),
+                              ('x=bytearray(1200*1024**2)','Memory Limit Exceeded')]:
+            self.assertEqual(self.post('1/run',files={'main.py':source}).json['status'],status)
 
     @unittest.skipUnless(os.getenv('RUN_PRIVATE'),'local instructor files')
     def test_private(self):

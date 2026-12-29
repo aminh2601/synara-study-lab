@@ -5,7 +5,7 @@ const fs=require('node:fs')
 const origin='http://localhost:8017'
 const python=process.env.PYTHON||'python'
 const folder=fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'synara-'))
-const env={...process.env,LAB_ORIGIN:origin,TEST_FOLDER:folder,GITHUB_CLIENT_ID:'',ENABLE_TUTOR:'0'}
+const env={...process.env,LAB_ORIGIN:origin,TEST_FOLDER:folder,LAB_PORT:'8017',GITHUB_CLIENT_ID:'',GITHUB_CLIENT_SECRET:'',ENABLE_TUTOR:'0'}
 const server=spawn(python,['-c',`import sys,os,pathlib
 sys.path.insert(0,'scripts')
 import study
@@ -31,6 +31,17 @@ async function test(){
     await page.reload()
     await page.waitForSelector('.hero')
     assert(await page.evaluate(()=>lectureCompleted(0)))
+    const audit=await page.evaluate(()=>{
+      const problems=[]
+      for(const [key,items] of [['lesson',lessons],['lecture',lectures]]){
+        items.forEach((_,i)=>{
+          page=key+'-'+i;render()
+          if(!document.querySelector('h1')||document.querySelector('.katex-error')||document.body.innerText.includes('�'))problems.push(page)
+        })
+      }
+      return problems
+    })
+    assert.deepEqual(audit,[])
     for(const width of [390,1366]){
       await page.setViewportSize({width,height:860})
       for(const route of ['tracks','lecture-0','assignment-0']){
@@ -47,7 +58,10 @@ async function test(){
     await page.waitForFunction(()=>document.querySelector('#console').innerText!=='Đang chạy…',null,{timeout:30000})
     assert.equal((await page.innerText('#console')).trim(),'3')
     await page.selectOption('#engine',{index:0})
-    await edit("print('hello lab')")
+    const book=await page.evaluate(()=>notebook({'main.py':"print('hello lab')",'helper.py':'a=2'}))
+    page.once('dialog',dialog=>dialog.accept())
+    await page.setInputFiles('#upload',{name:'colab.ipynb',mimeType:'application/json',buffer:Buffer.from(book)})
+    await page.waitForFunction(()=>document.querySelector('#files').options.length===2)
     await page.click('[data-action=run]')
     await page.waitForSelector('#console:text("hello lab")')
     await page.goto(origin+'/#assignment-9')
@@ -62,6 +76,12 @@ async function test(){
     assert((await page.evaluate(()=>ace.edit('ace').getValue())).includes('linear'))
     await page.goto(origin+'/#tracks')
     await page.waitForSelector('#activity:has-text("Accepted")')
+    assert.equal(await page.locator('.module').count(),14)
+    assert.deepEqual(await page.evaluate(()=>traceRows([60,61],2,true).map(x=>x.used)),[0,0])
+    assert.deepEqual(await page.evaluate(()=>traceRows([60,61],2,false).map(x=>x.used)),[0,1])
+    const nb=await page.evaluate(()=>JSON.parse(notebook({'main.py':'print(2)','a.py':'x=1'})))
+    assert.equal(nb.nbformat,4)
+    assert.equal(nb.cells.length,5)
     assert.deepEqual(errors,[])
     console.log('Browser OK · responsive lecture, migration, IDE, Pyodide, Docker, submit, history')
   }finally{

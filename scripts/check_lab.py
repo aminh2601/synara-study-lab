@@ -96,7 +96,18 @@ def main():
     group.add_argument("lab", nargs="?", type=int, choices=range(1,11))
     group.add_argument("--syntax", action="store_true")
     group.add_argument("--completed", action="store_true")
+    parser.add_argument("--isolated", action="store_true", help="Run learner code inside the Docker judge")
     args = parser.parse_args()
+    def evaluate_lab(number):
+        if not args.isolated:
+            return check(number)
+        from judge import grade
+        folder = ROOT / "labs" / f"lab{number:02}"
+        files = {p.name:p.read_text("utf8") for p in folder.glob("*.py") if not p.is_symlink()}
+        result = grade("cli", number, files, "", "public", False)
+        if result["status"] != "Accepted":
+            raise ValueError(f"Lab {number:02}: {result['output']}")
+        print(f"PASS Lab {number:02} public examples")
     if args.syntax:
         syntax()
     elif args.completed:
@@ -106,10 +117,10 @@ def main():
         for number in nums:
             if not 1 <= number <= 10:
                 raise ValueError(f"Invalid lab: {number}")
-            check(number)
+            evaluate_lab(number)
         print(f"Checked {len(nums)} lab(s) marked complete.")
     else:
-        check(args.lab)
+        evaluate_lab(args.lab)
 
 if __name__ == "__main__":
     main()
