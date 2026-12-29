@@ -26,7 +26,7 @@ for query in payload['queries']:
         exec(query,ns)
         print('\\nRESULT',json.dumps(ns['out'],default=convert,allow_nan=False))
     except Exception as err:
-        print('\\nRESULT',json.dumps(str(err)[:300]))
+        print('\\nRESULT',json.dumps({'error':type(err).__name__+': '+str(err)[:300]}))
 if not payload['queries'] and 'matplotlib.pyplot' in sys.modules:
     buf=io.BytesIO()
     sys.modules['matplotlib.pyplot'].savefig(buf,format='png')
@@ -169,17 +169,24 @@ def grade(user,n,files,stdin,seed,submit):
         feedback=[]
         for i,(q,want) in enumerate(public):
             actual=got[i] if i<len(got) else None
+            if isinstance(actual,dict) and 'error' in actual:
+                status='Runtime Error'
             ok=match(actual,want)
             passed+=ok
             feedback.append(f"{q} → {str(actual)[:250]} / {want} {'✓' if ok else '✗'}")
         if submit:
-            status,log=execute(user,files,stdin,tests[2:])
-            if status=='OK':
-                passed+=verify_private(n,parse(log)[0],tests[2][1])
+            hidden_status,log=execute(user,files,stdin,tests[2:])
+            if hidden_status=='OK':
+                observed=parse(log)[0]
+                if isinstance(observed,dict) and 'error' in observed:
+                    status='Runtime Error'
+                else:
+                    passed+=verify_private(n,observed,tests[2][1])
+            else:
+                status=hidden_status
             feedback.append('Test kín: '+('đã chấm' if status=='OK' else status))
         score=round(100*passed/(3 if submit else 2))
     except (IndexError,ValueError,TypeError,KeyError,RecursionError):
         return dict(status='Runtime Error',score=0,output='Thiếu kết quả hợp lệ.')
     return dict(score=score,status=status if status!='OK' else 'Accepted' if score==100 else
                 'Partially Accepted' if score else 'Wrong Answer',output='\n'.join(feedback))
-
