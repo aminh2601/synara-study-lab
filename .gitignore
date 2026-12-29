@@ -11,3 +11,7 @@ __pycache__/
 reference-solutions/
 .DS_Store
 Thumbs.db
+node_modules/
+private/
+*.sqlite*
+*.db*
