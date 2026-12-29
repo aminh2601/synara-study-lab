@@ -61,39 +61,26 @@ function mastery(){
     return '<p><a href="#lesson-'+i+'">'+esc(l.title)+'</a> · '+score+'/'+l.quiz.length+' câu đúng</p>'
   }).join('')+'</details>'
 }
-function tracksView(){
-  const done=state.modules||{}
-  const section=(track,title,total)=> {
-    const items=tracks.filter(t=>t[0][0]===track)
-    const hours=items.reduce((sum,[id,,a,b])=>sum+(done[id]?a+b:0),0)
-    return `<h2>${title} · ${hours}/${total} giờ</h2><progress value="${hours}" max="${total}"></progress>`+
-    items.map(([id,name,a,b,pre,ids,lesson,task,q,why,source])=>`<details class="card module">
-      <summary>${done[id]?'✓ ':''}${id} · ${name} · ${a+b}h</summary>
-      <p>Cần biết ${pre} · ${a}h hướng dẫn + ${b}h thực hành</p>
-      ${ids.map(i=>`<p><a href="#lecture-${i-1}">${lectureCompleted(i-1)?'✓ ':''}Buổi ${i} · ${lectures[i-1].minutes} phút</a> / <a href="#assignment-${i-1}">${labCompleted(i-1)?'✓ ':''}Lab ${i} · ${lectures[i-1].lab} phút đầu</a></p>`).join('')}
-      <p>${lesson}</p><div class="key">${task}</div>
-      <details><summary>${q}</summary><p>${why}</p></details>
-      <a href="${source}" target="_blank" rel="noopener">Nguồn chính ↗</a>
-      <label><input type="checkbox" ${done[id]?'checked':''} onchange="(state.modules??={})['${id}']=this.checked;save();render()"> Tôi đã giải thích ví dụ, trả lời câu hỏi và hoàn tất minh chứng theo rubric.</label>
-      </details>`).join('')
-  }
-  return `<h1>SYNARA Research Lab</h1>
-    <p>60 giờ cốt lõi và 40 giờ tự chọn là dự toán gồm tự học, thực nghiệm và viết báo cáo. Thanh tiến độ cộng số giờ dự kiến của mô-đun đã đánh dấu, không đo thời gian học thực tế. Học A1 → A7 rồi bắt đầu nghiên cứu. Chọn từng B theo câu hỏi của bạn. Thời gian buổi và lab cũ đã nằm trong ngân sách mô-đun. Dấu ✓ là tự đánh giá.</p>
-    <div class="row"><a href="/references/TRACE.md">Paper ↔ code</a><a href="/labs/ASSESSMENT.md">Rubric</a><a href="/research/protocol.md">Hồ sơ nghiên cứu</a><a href="#research">Research Canvas</a><a href="/research/vision.py">A2 · Kiểm soát CNN</a><a href="/research/pilot.py">A6 · Pilot</a></div>
-    <p>${state.lectureDone.length}/10 buổi · ${state.labDone.length}/10 lab · Còn lại ${tracks.filter(t=>!done[t[0]]).map(t=>t[0]).join(', ')||'—'}</p>
-    <div id="activity"></div>${mastery()}${traceDemo()}
-    ${section('A','Core',60)}${section('B','Advanced · tự chọn',40)}
+function workspace(){
+  return researchView()+`<div class="row"><a href="/references/TRACE.md">Paper ↔ code</a><a href="/research/protocol.md">Hồ sơ nghiên cứu</a><a href="#sources">Tài liệu và nguồn</a></div>
     <h2>Sổ nghiên cứu</h2>
     ${['Câu hỏi','Đối chứng','Giao thức','Chạy lại','Phản biện'].map(k=>`<label><input type="checkbox" ${state.milestones?.[k]?'checked':''} onchange="(state.milestones??={})['${k}']=this.checked;save()">${k}</label> `).join('')}
     <textarea class="notearea" aria-label="Nhật ký" placeholder="Run ID · seed · checkpoint · kết quả · quyết định" oninput="state.log=this.value;save()">${esc(state.log)}</textarea>
     <h2>Thuật ngữ</h2><input type="search" placeholder="Tìm thuật ngữ" oninput="$('#terms').innerHTML=glossary(this.value)"><dl id="terms">${glossary()}</dl>
+    `
+}
+function settings(){
+  return `<h1>Cài đặt</h1>
+    <label>Cỡ chữ bài học <select onchange="state.large=this.selectedIndex===1;save();render()"><option>Tiêu chuẩn</option><option ${state.large?'selected':''}>Lớn</option></select></label>
+    <h2>AI Tutor</h2><p>${profile.ai?'Đã bật':'Đã tắt trên máy chủ'} · Chỉ gửi nội dung sau khi bạn xác nhận trong lab.</p>
+    <label>Chế độ mặc định <select onchange="state.tutor=this.value;save()">${profile.modes.map(m=>`<option ${state.tutor===m?'selected':''}>${esc(m)}</option>`).join('')}</select></label>
     <h2>GitHub · ${esc(profile.login||'cục bộ')}</h2>
     ${profile.login?`<p>Quyền cần có: đọc email, đọc metadata, đọc và ghi Contents tại repo đã chọn. Chỉ đồng bộ mã Python và điểm khi nộp. Không đưa dữ liệu riêng vào mã.</p>
-    <form id="connect"><input required name="repo" value="${profile.login==='aminh2601'?'aminh2601/synara-study-lab':''}" placeholder="chủ/repo"><input required name="branch" value="main" placeholder="nhánh"><label><input type="checkbox" name="accepted"> Chỉ Accepted</label>
+    <form id="connect"><input required name="repo" value="${esc(profile.target?.split(':')[0]||(profile.login==='aminh2601'?'aminh2601/synara-study-lab':''))}" placeholder="chủ/repo"><input required name="branch" value="${esc(profile.target?.split(':')[1]||'main')}"  placeholder="nhánh"><label><input type="checkbox" name="accepted" ${profile.policy==="accepted"?"checked":""}> Chỉ Accepted</label>
     <button>Bật đồng bộ</button></form>
     <button onclick="connection({enabled:false})">Tắt đồng bộ</button> <button onclick="connection({revoke:true})">Thu hồi token</button>
     <a href="https://github.com/settings/installations">Quản lý quyền App</a>`:profile.user?'Chưa cấu hình GitHub App.':'<a href="/login">Đăng nhập GitHub</a>'}
-    <p>${esc(profile.target||'Đồng bộ tắt')} · AI ${profile.ai?'bật':'tắt'}</p>`
+    <p>${esc(profile.target||'Đồng bộ tắt')}</p>`
 }
 async function connection(data){
   try{
@@ -110,13 +97,13 @@ function historyHtml(rows){
     <pre>${esc(r.report)}</pre></details>`).join('')
 }
 async function activity(){
-  drawTrace()
+
   const panel=$('#activity')
   if($('#connect')) $('#connect').onsubmit=e=>{
     e.preventDefault()
     connection({...Object.fromEntries(new FormData(e.target)),enabled:true})
   }
-  if(!profile.user||!connected)return
+  if(!panel||!profile.user||!connected)return
   try{const data=await api('history')
     panel.innerHTML='<b>Tổng lượt nộp '+data.attempted+' · Accepted '+data.accepted+'</b>'+historyHtml(data.rows)}catch(e){panel.textContent=e.message}
 }

@@ -30,13 +30,13 @@ async function openEditor(i){
   text.insertAdjacentHTML('beforebegin',`<div class="row"><select aria-label="Tệp" id="files"></select><button id="add">+ Module</button><button id="reset">Khôi phục starter</button>
     <button id="script">↓ .py</button><button id="book">↓ Colab .ipynb</button>
     <input aria-label="Nhập mã hoặc log" id="upload" type="file" accept=".py,.ipynb,.json,.csv"></div><div id="ace"></div>`)
-  out.insertAdjacentHTML('beforebegin',`<textarea id="stdin" placeholder="stdin · mỗi dòng một giá trị" aria-label="stdin"></textarea>
+  out.closest('details').insertAdjacentHTML('beforebegin',`<textarea id="stdin" placeholder="stdin · mỗi dòng một giá trị" aria-label="stdin"></textarea>
     <div class="row"><select id="engine" aria-label="Môi trường"><option>Docker CPU</option><option>Pyodide · mã tin cậy</option></select>
     <button id="stop">Dừng</button><a href="/labs/lab${nfmt(i)}/README.md">Đề gốc</a><a href="/labs/ASSESSMENT.md">Rubric</a></div>
     <details><summary>Ví dụ công khai</summary><pre>${esc(initial.examples.map(([q,a])=>q+' → '+JSON.stringify(a)).join('\n'))}</pre></details>`)
   out.insertAdjacentHTML('afterend',`<div id="plot"></div><h3>Kết quả chấm</h3><div id="grade"></div><div id="history"></div>
     <details><summary>AI Tutor · ${profile.ai?'bật':'tắt'}</summary>
-    <select id="mode" aria-label="Chế độ">${profile.modes.map(m=>`<option>${m}</option>`).join('')}</select>
+    <select id="mode" aria-label="Chế độ">${profile.modes.map(m=>`<option ${state.tutor===m?'selected':''}>${esc(m)}</option>`).join('')}</select>
     <textarea class="notearea" id="question" placeholder="Câu hỏi, lời giải toán hoặc yêu cầu tạo quiz"></textarea>
     <label><input type="checkbox" id="attach"> Kèm file đang mở và báo cáo</label>
     <button id="ask" ${profile.ai?'':'disabled'}>Xem trước và gửi OpenAI</button><pre id="advice"></pre></details>`)
@@ -133,6 +133,8 @@ async function openEditor(i){
   actions.forEach(b=>b.onclick=async()=>{
     const action=b.dataset.action
     if(action==='submit'&&profile.target&&!confirm('Đồng bộ các file .py và điểm tới '+profile.target+'? Kiểm tra bí mật trước khi tiếp tục.'))return
+    out.closest('details').open=true
+    $('#grade').textContent=''
     busy(true);show('Đang chạy…');$('#plot').replaceChildren()
     const data={files:work.files,stdin:input.value,report:report.value,target:profile.target}
     try{
