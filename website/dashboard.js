@@ -1,12 +1,13 @@
 let profile={user:'local',modes:[]}, connected=false, timer, pending=Promise.resolve()
 async function api(path,data={}) {
-  const res=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+  const res=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Learner':profile.user||''},body:JSON.stringify(data)})
   const body=await res.json().catch(()=>({}))
   if (!res.ok) throw Error(body.error||'HTTP '+res.status+' · Kiểm tra phiên đăng nhập hoặc hạn mức.')
   return body
 }
 function persist(){
-  if(profile.user==='local') {
+  if(!profile.user)return
+  if(profile.user==='local'&&(connected||location.protocol==='file:')) {
     try {localStorage.setItem(KEY,JSON.stringify(state))} catch {notifySave('Bộ nhớ trình duyệt đầy')}
   }
   if(!connected) return
@@ -28,7 +29,7 @@ async function boot(){
       const remote=(await api('progress')).data
       connected=true
       if(profile.user==='local'){
-        const old=JSON.parse(localStorage.getItem(KEY)||'null')
+        let old; try{old=JSON.parse(localStorage.getItem(KEY))}catch{}
         if(old||remote) Object.assign(state,old||remote)
         if(old&&!remote) save()
       }else if(remote)Object.assign(state,remote)
@@ -52,7 +53,13 @@ const terms={
   'Leakage':'Thông tin ngoài giao thức lọt vào quyết định, chẳng hạn dùng test để chọn β.',
   'Reward':'Phản hồi sau hành động, ở Algorithm 2 là validation accuracy trên dữ liệu thật.'}
 function glossary(q=''){
-  return Object.entries(terms).filter(t=>t.join(' ').toLowerCase().includes(q.toLowerCase())).map(([k,v])=>`<dt><b>${k}</b></dt><dd>${v}</dd>`).join('')
+  return [...Object.entries(terms),...flashcards].filter(t=>t.join(' ').toLowerCase().includes(q.toLowerCase())).map(([k,v])=>`<dt><b>${k}</b></dt><dd>${v}</dd>`).join('')
+}
+function mastery(){
+  return '<details class="card"><summary>Tự kiểm tra theo chủ đề</summary>'+lessons.map((l,i)=>{
+    const score=l.quiz.filter((q,j)=>state.answers[i+'-'+j]===q.a).length
+    return '<p><a href="#lesson-'+i+'">'+esc(l.title)+'</a> · '+score+'/'+l.quiz.length+' câu đúng</p>'
+  }).join('')+'</details>'
 }
 function tracksView(){
   const done=state.modules||{}
@@ -72,9 +79,9 @@ function tracksView(){
   }
   return `<h1>SYNARA Research Lab</h1>
     <p>Học A1 → A7 rồi bắt đầu nghiên cứu. Chọn từng B theo câu hỏi của bạn. Thời gian buổi và lab cũ đã nằm trong ngân sách mô-đun. Dấu ✓ là tự đánh giá.</p>
-    <div class="row"><a href="/references/TRACE.md">Paper ↔ code</a><a href="/labs/ASSESSMENT.md">Rubric</a><a href="/research/protocol.md">Hồ sơ nghiên cứu</a><a href="#research">Research Canvas</a></div>
+    <div class="row"><a href="/references/TRACE.md">Paper ↔ code</a><a href="/labs/ASSESSMENT.md">Rubric</a><a href="/research/protocol.md">Hồ sơ nghiên cứu</a><a href="#research">Research Canvas</a><a href="/research/vision.py">A2 · Kiểm soát CNN</a><a href="/research/pilot.py">A6 · Pilot</a></div>
     <p>${state.lectureDone.length}/10 buổi · ${state.labDone.length}/10 lab · Còn lại ${tracks.filter(t=>!done[t[0]]).map(t=>t[0]).join(', ')||'—'}</p>
-    <div id="activity"></div>
+    <div id="activity"></div>${mastery()}${traceDemo()}
     ${section('A','Core',60)}${section('B','Advanced · tự chọn',40)}
     <h2>Sổ nghiên cứu</h2>
     ${['Câu hỏi','Đối chứng','Giao thức','Chạy lại','Phản biện'].map(k=>`<label><input type="checkbox" ${state.milestones?.[k]?'checked':''} onchange="(state.milestones??={})['${k}']=this.checked;save()">${k}</label> `).join('')}
@@ -103,11 +110,13 @@ function historyHtml(rows){
     <pre>${esc(r.report)}</pre></details>`).join('')
 }
 async function activity(){
+  drawTrace()
   const panel=$('#activity')
   if($('#connect')) $('#connect').onsubmit=e=>{
     e.preventDefault()
     connection({...Object.fromEntries(new FormData(e.target)),enabled:true})
   }
   if(!profile.user||!connected)return
-  try{panel.innerHTML=historyHtml((await api('history')).rows)}catch(e){panel.textContent=e.message}
+  try{const data=await api('history')
+    panel.innerHTML='<b>Tổng lượt nộp '+data.attempted+' · Accepted '+data.accepted+'</b>'+historyHtml(data.rows)}catch(e){panel.textContent=e.message}
 }

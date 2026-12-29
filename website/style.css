@@ -47,3 +47,8 @@ progress {width:100%;accent-color:#147058}
 .course-reading:has(.studio)>*{grid-column:1;min-width:0}
 .course-reading>.studio{grid-column:2!important;grid-row:1/8;margin:0}
 }
+
+.trace{display:grid;grid-template-columns:repeat(10,1fr);gap:3px}
+.trace span{padding:8px 0;background:#dcece2;text-align:center;border-radius:6px;color:#12362c}
+.trace .arm1{background:#ffdfaf}
+@media(max-width:650px){.trace{grid-template-columns:repeat(5,1fr)}}

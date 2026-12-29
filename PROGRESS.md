@@ -15,6 +15,10 @@
 | 09 | [MDP, long-horizon decision-making](lectures/lecture09.md) | 50 phút | 65 phút |
 | 10 | [Paper reproduction & research design](lectures/lecture10.md) | 85 phút | 100 phút |
 
+## Lộ trình nghiên cứu
+
+Bảng trên là thời lượng mở đầu, đã tính trong 60h. Theo dõi A1–A7 và B1–B6 tại [dashboard](http://localhost:8000/#tracks). Đối chiếu [rubric](labs/ASSESSMENT.md) trước khi đánh dấu. Điểm test, hoàn tất mô-đun và phản biện của mentor là ba tín hiệu riêng.
+
 ## Checklist
 
 - [ ] Buổi 01 — lý thuyết

@@ -107,7 +107,7 @@ async function openEditor(i){
   }
   async function history(){
     const box=article.querySelector('#history')
-    const rows=(await api('history')).rows.filter(r=>r.lab===n)
+    const rows=(await api('history',{lab:n})).rows.filter(r=>r.lab===n)
     if(!box||!rows.length)return
     box.innerHTML=historyHtml(rows)+'<label>So với bản nháp <select id="versions"></select></label><pre id="diff"></pre>'
     const versions=box.querySelector('select')
