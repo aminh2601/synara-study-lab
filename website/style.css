@@ -25,3 +25,25 @@ body{font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;font-size:1
 }
 #editor { min-height: 380px; resize: vertical; tab-size: 4; }
 #console { white-space: pre-wrap; max-height: 360px; overflow: auto; }
+
+.module {margin:12px 0;line-height:1.7}
+.module summary {cursor:pointer;font-weight:650}
+.module label,.module a {display:block;margin-top:12px}
+progress {width:100%;accent-color:#147058}
+#ace:not(:empty) {height:440px;min-width:0;margin:16px 0;border:1px solid #9ab8af;border-radius:10px}
+.studio input,.studio select,.studio textarea,#connect input {max-width:100%;padding:8px}
+.studio .row {flex-wrap:wrap;gap:8px}
+#stdin {width:100%;margin-top:12px}
+#activity pre,.studio pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}
+#plot {overflow:auto}
+#plot img {cursor:zoom-in;max-width:100%}
+#plot .zoom {max-width:none;width:150%;cursor:zoom-out}
+#grade {color:#165b43;font-weight:700}
+#save-error {background:#8f310d;color:white;padding:10px}
+.studio,.module,#history,#activity {min-width:0;overflow-wrap:anywhere}
+@media(min-width:1150px){
+.content:has(.studio),.course-reading:has(.studio){max-width:none;width:100%}
+.course-reading:has(.studio){display:grid;grid-template-columns:minmax(260px,2fr) minmax(440px,3fr);gap:20px;align-items:start}
+.course-reading:has(.studio)>*{grid-column:1;min-width:0}
+.course-reading>.studio{grid-column:2!important;grid-row:1/8;margin:0}
+}
